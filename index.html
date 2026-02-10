@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puzzle Game Drag</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(to bottom, #ffe6f0, #ffccdd);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 100vh;
+  margin: 0;
+  padding: 20px;
+}
+
+h1 {
+  font-size: 28px;
+  text-align: center;
+  margin-bottom: 20px;
+  color: #ff0066;
+  animation: glow 1.5s infinite alternate;
+}
+
+@keyframes glow {
+  from { text-shadow: 0 0 5px #ff6699; }
+  to { text-shadow: 0 0 20px #ff0066, 0 0 30px #ff6699; }
+}
+
+#puzzle-container {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin-bottom: 20px;
+}
+
+.piece {
+  background-size: cover;
+  cursor: grab;
+  transition: all 0.3s ease;
+  box-shadow: 0 0 5px rgba(255,0,102,0.5);
+}
+
+.piece.dragging {
+  transform: scale(1.1);
+  box-shadow: 0 0 20px #ff6699, 0 0 30px #ff0066;
+  z-index: 10;
+}
+
+#message {
+  font-size: 20px;
+  color: #ff0066;
+  margin-top: 15px;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+
+<h1>لعيون غيثة كتكوتي 😊💗</h1>
+
+<div id="puzzle-container"></div>
+<div id="message"></div>
+
+<script>
+// الصورة التي تريد اللعب بها
+const IMAGE_SRC = "yourphoto.jpg"; // ضع هنا رابط الصورة
+
+// إعدادات البازل
+const ROWS = 4;
+const COLS = 4;
+
+const container = document.getElementById("puzzle-container");
+const message = document.getElementById("message");
+
+let pieces = [];
+let emptyIndex = ROWS*COLS -1;
+
+// تحميل الصورة لتحديد أبعادها
+const img = new Image();
+img.src = IMAGE_SRC;
+img.onload = () => {
+  const size = Math.min(img.width, img.height);
+  container.style.width = size + "px";
+  container.style.height = size + "px";
+  createPuzzle(img, size);
+};
+
+function createPuzzle(img, size) {
+  const pieceSize = size / ROWS;
+  
+  // إنشاء القطع
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const index = r*COLS+c;
+      const piece = document.createElement("div");
+      piece.className = "piece";
+      piece.style.width = piece.style.height = pieceSize + "px";
+      piece.style.backgroundImage = `url(${IMAGE_SRC})`;
+      piece.style.backgroundPosition = `-${c*pieceSize}px -${r*pieceSize}px`;
+      piece.dataset.index = index;
+      piece.dataset.row = r;
+      piece.dataset.col = c;
+      piece.style.gridRowStart = r+1;
+      piece.style.gridColumnStart = c+1;
+      if(index === ROWS*COLS-1){
+        piece.style.background = "none"; // القطعة الفارغة
+      }
+      container.appendChild(piece);
+      pieces.push(piece);
+    }
+  }
+  shufflePuzzle();
+  addDragEvents();
+}
+
+function shufflePuzzle(){
+  for(let i=0;i<1000;i++){
+    const neighbors = getMovablePieces();
+    const move = neighbors[Math.floor(Math.random()*neighbors.length)];
+    movePiece(move, false);
+  }
+}
+
+function getMovablePieces(){
+  const movable = [];
+  const emptyRow = Math.floor(emptyIndex/COLS);
+  const emptyCol = emptyIndex % COLS;
+  
+  pieces.forEach((p,idx)=>{
+    const r = Math.floor(idx/COLS);
+    const c = idx%COLS;
+    if((r===emptyRow && Math.abs(c-emptyCol)===1) || 
+       (c===emptyCol && Math.abs(r-emptyRow)===1)){
+      movable.push(idx);
+    }
+  });
+  return movable;
+}
+
+function addDragEvents(){
+  let dragPiece = null;
+  let startX, startY;
+
+  pieces.forEach((p,idx)=>{
+    p.addEventListener("mousedown", startDrag);
+    p.addEventListener("touchstart", startDrag);
+
+    function startDrag(e){
+      e.preventDefault();
+      if(!getMovablePieces().includes(idx)) return;
+      dragPiece = p;
+      dragPiece.classList.add("dragging");
+      startX = e.clientX || e.touches[0].clientX;
+      startY = e.clientY || e.touches[0].clientY;
+      document.addEventListener("mousemove", onDrag);
+      document.addEventListener("mouseup", endDrag);
+      document.addEventListener("touchmove", onDrag);
+      document.addEventListener("touchend", endDrag);
+    }
+
+    function onDrag(e){
+      if(!dragPiece) return;
+      const x = (e.clientX || e.touches[0].clientX) - startX;
+      const y = (e.clientY || e.touches[0].clientY) - startY;
+      dragPiece.style.transform = `translate(${x}px, ${y}px) scale(1.1)`;
+    }
+
+    function endDrag(){
+      if(!dragPiece) return;
+      dragPiece.style.transform = "";
+      dragPiece.classList.remove("dragging");
+      movePiece(idx,true);
+      if(checkWin()){
+        message.innerHTML = "bravo bntiii 🥳✨<br>اذا عجباتك نكملك بزاف تصاور عويناتي 💗🫂<br>اطلبي برك I love uuuuuuuuuuuuuuu 💋";
+      }
+      dragPiece = null;
+      document.removeEventListener("mousemove", onDrag);
+      document.removeEventListener("mouseup", endDrag);
+      document.removeEventListener("touchmove", onDrag);
+      document.removeEventListener("touchend", endDrag);
+    }
+  });
+}
+
+function movePiece(idx, animated){
+  [pieces[idx].style.backgroundImage, pieces[emptyIndex].style.backgroundImage] =
+  [pieces[emptyIndex].style.backgroundImage, pieces[idx].style.backgroundImage];
+
+  [pieces[idx].style.backgroundPosition, pieces[emptyIndex].style.backgroundPosition] =
+  [pieces[emptyIndex].style.backgroundPosition, pieces[idx].style.backgroundPosition];
+
+  emptyIndex = idx;
+}
+
+function checkWin(){
+  for(let i=0;i<pieces.length-1;i++){
+    if(pieces[i].dataset.index != i) return false;
+  }
+  return true;
+}
+</script>
+
+</body>
+</html>
